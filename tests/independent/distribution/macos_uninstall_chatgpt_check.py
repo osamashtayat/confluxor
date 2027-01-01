@@ -40,10 +40,10 @@ class MacUninstallChatGPTTests(unittest.TestCase):
         self.assertEqual([], self.host.removals())
         self.assertEqual([lifecycle.DEFAULT], self.host.left())
 
-    def assert_removed(self):
+    def assert_removed(self, *before):
         result = self.host.run(self.script, "y\n")
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual([f"/bin/rm -rf -- {self.host.installed}"], self.host.removals())
+        self.assertEqual([*before, f"/bin/rm -rf -- {self.host.installed}"], self.host.removals())
 
     def test_setup_record(self):
         (self.library / "chatgpt-setup.json").touch()
@@ -67,7 +67,8 @@ class MacUninstallChatGPTTests(unittest.TestCase):
         (self.library / "package").mkdir()
         (self.library / "chatgpt.lock").touch()
         (self.library / "kept-ledger-example").mkdir()
-        self.assert_removed()
+        # Only the packaged programs go. The lock and the ledger of used permits stay.
+        self.assert_removed(f"/bin/rm -rf -- {self.library}/setup {self.library}/package")
 
     def test_absent_library(self):
         self.library.rmdir()

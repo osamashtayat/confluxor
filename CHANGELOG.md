@@ -52,6 +52,7 @@
 - Add the portal panel and Worker API for ChatGPT sign-in, renewal, confirmation, cancel and sign-out (Issue #45). They call a separate credential guard and never receive a credential. The guard (Issue #55) is not available yet, so a normal installation does not show the panel. [ChatGPT sign-in](docs/frontend/v06.1/provider-sign-in.md)
 - Add `provider-logout` to the Worker (Refs #45): the host operator can remove a saved ChatGPT subscription grant locally, with synthetic tests. It does not revoke access at the provider and does not remove an already activated sender copy.
 - The macOS uninstaller refuses to remove the runtime while the ChatGPT setup remains or cannot be checked (Issue #55).
+- The macOS uninstaller also removes the packaged ChatGPT programs in `/Library/Confluxor`, and keeps the setup's lock file and the ledger of used permits (Issue #55).
 - Add a macOS runtime uninstaller and stop this installation's running services before an upgrade replaces its files (refs #43). A database that belongs to another installation is left running.
 - macOS: the runtime package installs `Confluxor.app`, which opens the local portal window. Installing an older version replaces the app as well.
 - A portal practice run now finds the command line client that the macOS package installs, and asks for it before setup when it is missing (refs #42).

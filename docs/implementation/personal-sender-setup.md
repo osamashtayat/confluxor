@@ -135,6 +135,7 @@ The record is written before anything else is made, and removed last.
 - If ChatGPT was ever signed in here, it asks you to check ChatGPT's settings. A sign-out may not have reached OpenAI.
 - It stops at an account or group that has our name but not this setup's mark. It also stops when our account has another number, or when another account has the same number, because programs and folders are found by that number.
 - **The ledger of used permits is kept** when it is not empty, in `/Library/Confluxor/kept-ledger-ID/ledger`. Only root can enter that folder. The files themselves are not changed and still name the removed account's number. The ledger shows which permits were used, and a call may still be uncertain.
+- The programs in `setup` and `package` stay, so that ChatGPT can be set up again. The [runtime uninstaller](../deployment/macos-setup.md#remove) removes them, and refuses while a setup remains. It keeps the ledger and the lock file.
 - macOS makes a few folders for every account in `/private/var/folders`, and protects some of them even from root. When some stay, the removal names the account. They can stay.
 - When an administrator had switched a service off, for example with the emergency stop, the removal ends that and says so. A new setup has a new guard key and no sign-in. A setup that undoes itself does not end such a stop.
 
@@ -157,6 +158,15 @@ On macOS, the packaging changes based on `428109f5` passed nine portable checks 
 
 ```bash
 python3 -I -B tests/independent/distribution/macos_chatgpt_package_check.py -v
+python3 -I -B tests/independent/distribution/macos_uninstall_chatgpt_check.py -v
+python3 -I -B tests/independent/distribution/macos_uninstall_programs_check.py -v
+```
+
+The last two check the runtime uninstaller with stand-ins for launchd and `sudo`. No installed package was removed with it yet.
+
+These three check the setup itself:
+
+```bash
 python3 -I -B tests/independent/sender-setup/test_sender_setup.py
 python3 -I -B tests/independent/sender-setup/test_owner_commands.py
 python3 -I -B tests/independent/sender-setup/test_sender_settings.py

@@ -49,7 +49,7 @@ and local identity signer. Each of the four programs ships its own .NET runtime,
 adding about 300–400 MB before compression. The sender always includes the
 ingress. The `--with-mac-subscription-ingress` flag still controls the regular
 Worker. The HTTPS library is pending, so `finish` refuses. The runtime
-uninstaller currently leaves `/Library/Confluxor` in place.
+uninstaller removes both folders.
 
 On Apple Silicon, open the bundled local setup helper to prepare a new private
 PostgreSQL 17 cluster, generate loopback TLS material, apply the existing portable
@@ -109,6 +109,8 @@ without that file is treated as this installation's.
 
 Remove the ChatGPT setup with `sudo sender-setup uninstall` before removing the macOS runtime.
 The uninstaller stops before prompting if the setup record or ChatGPT folder remains, even as a broken link, or if it cannot enter an existing `/Library/Confluxor`.
+It looks again after the services have stopped, and removes nothing if a setup was started meanwhile.
+It then removes `/Library/Confluxor/setup` and `/Library/Confluxor/package` before the runtime, so it can run again if that fails. The lock file, a kept ledger of used permits and anything else there stay, and it says so. An empty `/Library/Confluxor` is removed.
 
 Stop and remove only the enrolled application service, then remove the binary
 directories or uninstall the corresponding Windows/Debian package. For macOS

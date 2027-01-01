@@ -115,7 +115,7 @@ Then install the newer package and start again. Your data is kept. To go back, s
 
 ## Remove
 
-The runtime uninstaller currently leaves `/Library/Confluxor` and the packaged programs in place.
+The runtime uninstaller also removes the packaged ChatGPT programs in `/Library/Confluxor`. If ChatGPT was ever set up on this Mac, the setup's lock file and, if permits were used, the record of them stay there. While a ChatGPT setup is still installed, the uninstaller refuses and changes nothing.
 
 Stop Confluxor in every other logged-in macOS account first. From the account running this installation, open `/Applications/Confluxor/uninstall-confluxor.command` and confirm removal. The uninstaller stops this installation’s services, removes the runtime and attempts to forget the `io.github.mmeshref.confluxor.runtime` receipt. It keeps local data. If it cannot verify that the services have stopped, check local status and resolve the problem before retrying.
 

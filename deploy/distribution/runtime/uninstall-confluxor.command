@@ -3,8 +3,9 @@ set -eu
 umask 077
 
 # Stops the local services of this installation for this macOS account, then removes the
-# runtime program files and forgets the runtime package receipt. The local
-# database and private state in ~/.confluxor-local are kept.
+# runtime program files, with the ChatGPT programs in /Library/Confluxor, and forgets
+# the runtime package receipt. The local database and private state in
+# ~/.confluxor-local are kept, and so is everything else in /Library/Confluxor.
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 host="$root/host/ConfluxorHost"
@@ -18,15 +19,23 @@ fi
 
 # Without search permission, both setup paths would appear to be absent.
 library=/Library/Confluxor
-if [[ ( -e $library && ! -x $library ) ||
-      -e $library/chatgpt-setup.json || -L $library/chatgpt-setup.json ||
-      -e $library/ChatGPT || -L $library/ChatGPT ]]; then
+setup_remains() {
+    [[ ( -e $library && ! -x $library ) ||
+       -e $library/chatgpt-setup.json || -L $library/chatgpt-setup.json ||
+       -e $library/ChatGPT || -L $library/ChatGPT ]]
+}
+if setup_remains; then
     printf 'Nothing was changed. Remove the ChatGPT setup first with sudo sender-setup uninstall.\n' >&2
     exit 1
 fi
 
 printf 'Confluxor uninstaller\n\n'
 printf 'This stops Confluxor services and removes %s.\n' "$root"
+programs=""
+if [[ -e $library/setup || -L $library/setup || -e $library/package || -L $library/package ]]; then
+    programs=1
+    printf 'It also removes the ChatGPT programs in %s.\n' "$library"
+fi
 printf 'Your local database and private state are kept in ~/.confluxor-local.\n'
 printf 'Continue? [y/N] '
 IFS= read -r confirmation || exit 0
@@ -96,7 +105,21 @@ if grep -qF 'org.confluxor.local' <<<"$jobs"; then
     exit 1
 fi
 
+# Only the setup program can take a setup away, so look again for one made meanwhile.
+if setup_remains; then
+    printf 'A ChatGPT setup was started meanwhile. Nothing was removed. Remove it first with sudo sender-setup uninstall.\n' >&2
+    exit 1
+fi
+
 printf 'Removing the runtime program files. An administrator password may be requested.\n'
+# This script goes last, so that it can run again when the programs cannot be removed.
+if [[ -n $programs ]]; then
+    sudo /bin/rm -rf -- "$library/setup" "$library/package"
+    sudo /bin/rmdir -- "$library" 2>/dev/null || true
+fi
 sudo /bin/rm -rf -- "$root"
 sudo /usr/sbin/pkgutil --forget "$receipt" >/dev/null 2>&1 || true
 printf 'Confluxor was removed. Local data is kept in ~/.confluxor-local.\n'
+if [[ -e $library ]]; then
+    printf '%s still has files of an earlier ChatGPT setup, such as its lock file or the record of used permits.\n' "$library"
+fi
