@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import https_library
 import mac_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -365,6 +366,9 @@ def build(args):
         platform.system() != "Darwin" or not any(rid.startswith("osx-") for rid in rids)
     ):
         raise ValueError("The subscription ingress requires a macOS SDK and at least one macOS target.")
+    https_inputs = getattr(args, "https_library_inputs", None)
+    if https_inputs and (platform.system() != "Darwin" or "osx-arm64" not in rids):
+        raise ValueError("The ChatGPT HTTPS library requires the Apple Silicon target on a Mac.")
     output = args.output.parent.resolve() / args.output.name
     if output.exists() or output.is_symlink():
         raise ValueError("Choose a new --output directory.")
@@ -376,6 +380,8 @@ def build(args):
         artifacts.mkdir(parents=True)
         source = scratch / "source"
         source_snapshot(revision, source, scratch)
+        # Open pins stop the build here, before anything is compiled.
+        https_pins = https_library.checked_pins(read_json(source / https_library.PINS)) if https_inputs else None
         for name in ("Directory.Build.props", "Directory.Packages.props"):
             (scratch / name).write_text("<Project />\n", encoding="utf-8")
         env = dict(
@@ -442,6 +448,8 @@ def build(args):
                             chat / folder, args.version, revision, env, sdk_root,
                             with_mac_subscription_ingress=assembly == "Confluxor.Worker")
                 shutil.copy2(runtime / "local-identity-signer", chat / "package/sender/local-identity-signer")
+                if https_inputs:
+                    https_library.stage(source, https_inputs, https_pins, scratch, chat / "package/transport")
 
             if portal:
                 shutil.copytree(portal, runtime / "console")
@@ -477,6 +485,8 @@ def main():
     parser.add_argument("--with-portal", action="store_true", help="Build the optional console into runtime bundles")
     parser.add_argument("--with-mac-subscription-ingress", action="store_true",
                         help="Include the TLS 1.3 subscription receiver ingress in macOS runtime bundles")
+    parser.add_argument("--https-library-inputs", type=Path, metavar="DIRECTORY",
+                        help="Build the ChatGPT sender's HTTPS library from the pinned archives and root certificate in this folder")
     parser.add_argument("--committed-source", action="store_true", help="Build committed HEAD even if the checkout has edits")
     args = parser.parse_args()
     prerelease = args.version.partition("-")[2].split(".")

@@ -1,6 +1,7 @@
 # Changelog
 
 - The Apple Silicon runtime package now puts the ChatGPT setup and service programs in `/Library/Confluxor` (Issue #55).
+- The distribution build can add the ChatGPT sender's HTTPS library with its licences, built only from pinned archives. It refuses until the root certificate for OpenAI is approved (Issue #55).
 
 - The Mac Host supports closed pre-submit and switching to Build with the installed ChatGPT sender (Issue #55).
 

@@ -270,6 +270,26 @@ def resolved_graphs(payload, cache):
     return results
 
 
+def https_library(repo, revision, payload):
+    """The ChatGPT sender's native library, which no NuGet graph names. None when this package has none."""
+    folder = payload / "runtime/osx-arm64/chatgpt/package/transport"
+    if not folder.exists():
+        return None
+    record = read_json(folder / "https-library.json")
+    pins = json.loads(git_bytes(repo, revision, "deploy/crypto/https-library.json"), object_pairs_hook=unique_object)
+    bridge = hashlib.sha256(git_bytes(repo, revision, "deploy/crypto/hybrid-curl.c")).hexdigest()
+    require(record["inputs"] == pins and record["bridgeSourceSha256"] == bridge,
+            "HTTPS library was built from other inputs than this revision names")
+    files = {name: digest(folder / name) for name in ("bridge.dylib", "root.der")}
+    require(record["files"] == files and files["root.der"] == pins["root"]["sha256"],
+            "HTTPS library or its root certificate differs from its record")
+    return {"path": folder.relative_to(payload).as_posix(), "files": files, "bridgeSourceSha256": bridge,
+            "root": pins["root"],
+            "components": [{**{key: item[key] for key in ("name", "version", "url", "sha256", "license")},
+                            "licenseTextSha256": digest(folder / "third-party" / item["name"] / item["version"] / "LICENSE.txt")}
+                           for item in pins["sources"]]}
+
+
 def npm_target(packages, parent, dependency):
     relative(dependency)
     require(re.fullmatch(r"(?:@[\w.-]+/)?[\w.-]+", dependency) is not None, "Unsupported npm dependency name")
@@ -431,6 +451,9 @@ def build(args):
                      "CLI tool package carries debug symbols. Public provenance/privacy review remains required.",
                      "External runtime, base image, platform and install channels require exact target inventories.",
                      "Release signing, legal attribution and public disclosure approval remain separate."]}
+    library = https_library(repo, revision, payload)
+    if library is not None:
+        sbom["httpsLibrary"] = library
     canonical = "docs/architecture/cryptographic-inventory.md"
     boundaries = available_crypto_boundaries(repo, revision)
     ingress = native_subscription_ingress(repo, revision, payload, manifest["version"], sbom)

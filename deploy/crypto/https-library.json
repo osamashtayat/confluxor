@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "name": "curl",
+      "version": "8.24.0",
+      "archive": "curl-8.24.0.tar.xz",
+      "url": "https://curl.se/download/curl-8.24.0.tar.xz",
+      "sha256": "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174",
+      "license": "curl",
+      "licenseFile": "COPYING"
+    },
+    {
+      "name": "openssl",
+      "version": "4.1.1",
+      "archive": "openssl-4.1.1.tar.gz",
+      "url": "https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz",
+      "sha256": "cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE.txt"
+    }
+  ],
+  "root": {
+    "name": null,
+    "origin": null,
+    "sha256": null
+  }
+}

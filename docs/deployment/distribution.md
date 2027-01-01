@@ -48,8 +48,20 @@ certificate list refresh program and the sender with its subscription ingress
 and local identity signer. Each of the four programs ships its own .NET runtime,
 adding about 300–400 MB before compression. The sender always includes the
 ingress. The `--with-mac-subscription-ingress` flag still controls the regular
-Worker. The HTTPS library is pending, so `finish` refuses. The runtime
+Worker. Without the HTTPS library, `finish` refuses. The runtime
 uninstaller removes both folders.
+
+`--https-library-inputs DIRECTORY` adds the sender's HTTPS library on a Mac. The
+directory must hold exactly the two source archives and the `root.der` that
+`deploy/crypto/https-library.json` names. The build downloads nothing and checks
+each SHA-256 before it compiles. It uses only Apple's tools, leaves out every
+curl protocol except HTTP and HTTPS, and refuses a library that contains a path
+of the build Mac, loads anything besides macOS's own libraries or offers other
+functions than the bridge's. The result is `package/transport` with the library,
+the root certificate, both licence texts and a record of the inputs. The release
+inventory lists them as `httpsLibrary`. The named curl version also needs the
+same version in `deploy/crypto/hybrid-curl.c`. The root certificate is not
+approved yet, so this option still refuses.
 
 On Apple Silicon, open the bundled local setup helper to prepare a new private
 PostgreSQL 17 cluster, generate loopback TLS material, apply the existing portable

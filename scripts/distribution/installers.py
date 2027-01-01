@@ -18,6 +18,8 @@ import tempfile
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import https_library
 
 ROOT = Path(__file__).resolve().parents[2]
 HOMEPAGE = "https://github.com/mmeshref/confluxor"
@@ -266,6 +268,10 @@ def validate_chatgpt(chat, product, arch):
         path = chat / name
         if path.is_symlink() or not path.is_file() or not path.stat().st_mode & stat.S_IXUSR:
             raise ValueError(f"missing executable ChatGPT program: {path}")
+    # Without the library, finish refuses. A partial one must never be packaged.
+    transport = chat / "package/transport"
+    if transport.is_dir() and any(transport.iterdir()):
+        https_library.checked_folder(transport)
 
 
 def build_macos(source, product, version, arch, work, output):

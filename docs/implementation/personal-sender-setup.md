@@ -1,6 +1,6 @@
 # Setup of the personal ChatGPT guard and sender
 
-The Apple Silicon runtime package includes the setup, the [guard](personal-credential-guard.md), the [sender](personal-sender.md), its helpers and the [certificate list](#the-certificate-lists) refresh program ([issue #55](https://github.com/Confluxor/confluxor/issues/55)). The HTTPS library is still missing, so `finish` refuses and this package cannot activate ChatGPT.
+The Apple Silicon runtime package includes the setup, the [guard](personal-credential-guard.md), the [sender](personal-sender.md), its helpers and the [certificate list](#the-certificate-lists) refresh program ([issue #55](https://github.com/Confluxor/confluxor/issues/55)). The build can add the [HTTPS library](../deployment/distribution.md), but its files are not approved yet. Without it, `finish` refuses and the package cannot activate ChatGPT.
 
 - **Part 1** passed all 16 checks as an administrator in a virtual Mac with macOS 27.3.1 on 30 and 31 December 2026: real accounts and services, 80 setups and removals killed at different moments, two real restarts, and a withdrawal by the emergency stop. It has never run on a real Mac.
 - **Part 2** passed as an administrator in the same virtual Mac on 31 December 2026, with stand-ins for OpenAI, the browser and Touch ID: the sign-in, the confirmation, `finish`, the running sender, its start after a kill and after a hard power-off, the sign-out, the emergency stop, a hostile program with the sender's account that puts links in the place of its files, and `finish` killed at 25 different moments. Removals stop there while nobody answers [macOS's question](../troubleshooting.md#the-chatgpt-removal-does-not-continue), and work when they are repeated. It has never run on a real Mac.
@@ -154,10 +154,11 @@ The record is written before anything else is made, and removed last.
 
 ## Checks
 
-On macOS, the packaging changes based on `428109f5` passed nine portable checks and two checks that expanded packages made with stand-in programs. The checks detected all six deliberate faults. The real runtime package was neither built nor installed.
+On macOS, the packaging changes based on `428109f5` passed nine portable checks and two checks that expanded packages made with stand-in programs. The checks detected all six deliberate faults. The real runtime package was neither built nor installed. The checks of the HTTPS library use stand-ins for the compiler.
 
 ```bash
 python3 -I -B tests/independent/distribution/macos_chatgpt_package_check.py -v
+python3 -I -B tests/independent/distribution/macos_chatgpt_https_check.py -v
 python3 -I -B tests/independent/distribution/macos_uninstall_chatgpt_check.py -v
 python3 -I -B tests/independent/distribution/macos_uninstall_programs_check.py -v
 ```

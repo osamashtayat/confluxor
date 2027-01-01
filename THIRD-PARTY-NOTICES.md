@@ -175,3 +175,7 @@ dependency graph. The source and candidate runtime dependencies, licence
 obligations and missing exact distribution inputs are recorded with the
 native bridge. No third-party binary is shipped by the standard solution.
 [Native provenance and notice inputs](deploy/crypto/README.md)
+
+## HTTPS library of the personal ChatGPT sender
+
+The distribution build can link curl (curl licence, Copyright (c) 1996 - 2026 Daniel Stenberg and contributors) and OpenSSL (Apache-2.0) statically into `package/transport/bridge.dylib` of the Apple Silicon runtime. [The pinned versions and SHA-256 values](deploy/crypto/https-library.json) are a proposal until they are approved. The build copies `COPYING` and `LICENSE.txt` from the same pinned archives into `package/transport/third-party`. The library uses macOS's own system libraries and no zlib. Its root certificate is public data of the certificate authority. No package with this library has been distributed.
