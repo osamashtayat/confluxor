@@ -57,7 +57,9 @@ directory must hold exactly the two source archives and the `root.der` that
 each SHA-256 before it compiles. It uses only Apple's tools, leaves out every
 curl protocol except HTTP and HTTPS, and refuses a library that contains a path
 of the build Mac, loads anything besides macOS's own libraries or offers other
-functions than the bridge's. The result is `package/transport` with the library,
+functions than the bridge's. The path of the build folder must not contain a space.
+The library needs macOS 27, the only version that the ChatGPT setup allows. The rest
+of the package still runs from macOS 14. The result is `package/transport` with the library,
 the root certificate, both licence texts and a record of the inputs. The release
 inventory lists them as `httpsLibrary`. The named curl version also needs the
 same version in `deploy/crypto/hybrid-curl.c`. The root certificate is not

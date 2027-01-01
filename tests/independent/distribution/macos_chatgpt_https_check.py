@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -157,6 +158,8 @@ class HttpsChecks(unittest.TestCase):
     def test_unsafe_archives(self):
         cases = {"traversal": ("curl-1.2.3/../../escaped", tarfile.REGTYPE, "x"), "absolute": ("/escaped", tarfile.REGTYPE, "x"),
                  "second folder": ("other/file", tarfile.REGTYPE, "x"), "link": ("curl-1.2.3/link", tarfile.SYMTYPE, "../../escaped"),
+                 "hard link": ("curl-1.2.3/link", tarfile.LNKTYPE, "../escaped"),
+                 "inner link": ("curl-1.2.3/link", tarfile.SYMTYPE, "configure"),
                  "device": ("curl-1.2.3/pipe", tarfile.FIFOTYPE, "")}
         for name, extra in cases.items():
             with self.subTest(name=name):
@@ -170,6 +173,53 @@ class HttpsChecks(unittest.TestCase):
         self.repin()
         self.refused()
 
+    def test_root_size(self):
+        for size, good in ((0, False), (32768, True), (32769, False)):
+            with self.subTest(size=size):
+                (self.inputs / "root.der").write_bytes(b"x" * size)
+                self.pins["root"]["sha256"] = https.digest(self.inputs / "root.der")
+                self.stage() if good else self.refused()
+
+    def test_compile_commands(self):
+        calls = []
+        with (patch.object(https.subprocess, "run", lambda command, **options: calls.append((command, options))),
+              patch.dict(https.os.environ, {"CFLAGS": "-I/opt/homebrew/include", "OPENSSL_CONF": "/x", "PATH": "/opt/homebrew/bin"})):
+            sources = {name: self.root / f"{name}-source" for name in ("curl", "openssl")}
+            https.compile_library(sources, self.root / "source/hybrid-curl.c", self.root, self.root / "bridge.dylib")
+        for command, options in calls:
+            with self.subTest(command=command[:2]):
+                self.assertTrue(command[0] == "./configure" or command[0].startswith("/usr/bin/"), command[0])
+                self.assertEqual({"PATH", "HOME", "TMPDIR", "LC_ALL", "SOURCE_DATE_EPOCH", "ZERO_AR_DATE"}, set(options["env"]))
+                self.assertEqual("/usr/bin:/bin:/usr/sbin:/sbin", options["env"]["PATH"])
+                self.assertIs(True, options["check"])
+                self.assertNotIn("homebrew", " ".join(command))
+        openssl, = (command for command, _ in calls if "./Configure" in command)
+        self.assertNotIn(str(self.root), " ".join(openssl))
+        self.assertLessEqual({"no-shared", "no-module", "no-autoload-config"}, set(openssl))
+        configure, = (command for command, _ in calls if command[0] == "./configure")
+        # Without the first, configure only warns about an option that it does not know.
+        self.assertLessEqual({"--enable-option-checking=fatal", "--disable-openssl-auto-load-config", "--without-ca-bundle",
+                              "--without-ca-path", "--without-ca-fallback"}, set(configure))
+        link = calls[-1][0]
+        self.assertEqual({f"-Wl,-exported_symbol,_{name}" for name in https.EXPORTS},
+                         {part for part in link if "exported_symbol" in part})
+        self.assertIn(f"-ffile-prefix-map={self.root / 'source'}=bridge", link)
+        self.assertIn(str(self.root / "source/hybrid-curl.c"), link)
+
+    def test_build_folder_with_a_space(self):
+        self.root = self.root / "with space"
+        self.root.mkdir()
+        with self.assertRaisesRegex(ValueError, "space"):
+            self.stage()
+        self.assertEqual([], self.compiled)
+
+    def test_library_runs_where_the_setup_runs(self):
+        """The setup allows only the macOS versions on which the sender's network limit was tested."""
+        setup = (ROOT / "src/Confluxor.SenderSetup/SenderSetup.cs").read_text()
+        supported = [int(major) for major in re.search(r"TestedVersions = \[([0-9, ]+)\]", setup)[1].split(",")]
+        self.assertTrue(supported)
+        self.assertLessEqual(int(https.MACOS.split(".")[0]), min(supported))
+
     def test_inspection(self):
         exports = "\n".join(f"0000 T _{name}" for name in sorted(https.EXPORTS))
         loads = "x.dylib:\n\tlibconfluxor-oauth.dylib (c)\n" + "".join(f"\t{name} (c)\n" for name in sorted(https.SYSTEM_LIBRARIES))
@@ -180,7 +230,7 @@ class HttpsChecks(unittest.TestCase):
             answers = {"otool": loads, "nm": exports, "lipo": arch}
             with (patch.object(https, "capture", lambda command, *rest: answers[Path(command[0]).name]),
                   patch.object(https, "initialize", return_value=ready)):
-                https.inspect_library(library, Path("/private/build"))
+                https.inspect_library(library, Path("/private/build/https-library"))
 
         inspect()
         for name, change in {
@@ -188,7 +238,8 @@ class HttpsChecks(unittest.TestCase):
             "missing function": {"exports": exports.replace("_ox_curl_transfer_connected_v1", "_other")},
             "extra function": {"exports": exports + "\n0000 T _SSL_new"}, "architecture": {"arch": "x86_64"},
             "versions": {"ready": 0}, "Homebrew path": {"content": b"a/opt/homebrew/etc"},
-            "build path": {"content": b"a/private/build/x"},
+            "build path": {"content": b"a/private/build/https-library/x"}, "source path": {"content": b"a/private/build/source/x"},
+            "home folder": {"content": b"a/Users/someone/x"},
         }.items():
             with self.subTest(name=name), self.assertRaises(ValueError):
                 inspect(**change)
@@ -295,6 +346,17 @@ class HttpsChecks(unittest.TestCase):
         with self.subTest(case="unapproved root"), self.assertRaises(ValueError):
             installers.validate_chatgpt(chat, "runtime", "arm64")
 
+    def test_package_refuses_changed_parts(self):
+        for name, content in (("bridge.dylib", b"other"), ("third-party/curl/1.2.3/LICENSE.txt", b""), ("https-library.json", None)):
+            with self.subTest(name=name):
+                chat = self.package()
+                path = chat / "package/transport" / name
+                if content is None:
+                    content = json.dumps(json.loads(path.read_text()) | {"schemaVersion": 2}).encode()
+                path.write_bytes(content)
+                with self.assertRaises(ValueError):
+                    installers.validate_chatgpt(chat, "runtime", "arm64")
+
     def test_release_record(self):
         payload = self.root
         self.package()
@@ -323,7 +385,22 @@ class HttpsChecks(unittest.TestCase):
         other["sources"][0]["sha256"] = "0" * 64
         with self.subTest(case="other pins"), self.assertRaises(ValueError):
             release.https_library(repo, commit(other), payload)
+        for case, name, content in (("changed root", "root.der", b"other"), ("extra file", "other", b"x"),
+                                    ("empty licence", "third-party/curl/1.2.3/LICENSE.txt", b"")):
+            self.package()
+            (transport / name).write_bytes(content)
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                release.https_library(repo, revision, payload)
+        self.package()
+        with (repo / "deploy/crypto/hybrid-curl.c").open("a") as stream:
+            stream.write("\n")
+        with self.subTest(case="other bridge source"), self.assertRaises(ValueError):
+            release.https_library(repo, commit(self.pins), payload)
         shutil.rmtree(transport)
+        transport.mkdir()
+        with self.subTest(case="empty folder"):
+            self.assertIsNone(release.https_library(repo, revision, payload))
+        transport.rmdir()
         with self.subTest(case="no library"):
             self.assertIsNone(release.https_library(repo, revision, payload))
 

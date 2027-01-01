@@ -17,6 +17,7 @@ ROOT_NAME = "root.der"
 LIBRARY = "bridge.dylib"
 # The sender refuses a larger root file.
 MAXIMUM_ROOT_BYTES = 32768
+# The package itself also runs on older versions, but the ChatGPT setup allows only macOS 27 (TestedVersions in SenderSetup.cs).
 MACOS = "27.0"
 # A folder that only root could create, so no other account can supply OpenSSL settings or modules.
 NO_FOLDER = "/var/empty/confluxor-openssl"
@@ -33,6 +34,7 @@ SYSTEM_LIBRARIES = {
 OPENSSL_OPTIONS = ("darwin64-arm64-cc", "no-shared", "no-tests", "no-docs", "no-apps", "no-module", "no-legacy",
                    "no-autoload-config", f"--prefix={NO_FOLDER}", f"--openssldir={NO_FOLDER}")
 CURL_OPTIONS = (
+    "--enable-option-checking=fatal",
     "--disable-shared", "--enable-static", "--disable-dependency-tracking", "--enable-threaded-resolver",
     "--disable-openssl-auto-load-config", "--without-ca-bundle", "--without-ca-path", "--without-ca-fallback",
     "--without-zlib", "--without-brotli", "--without-zstd", "--without-libpsl", "--without-nghttp2", "--without-ngtcp2",
@@ -65,7 +67,7 @@ def checked_pins(pins):
 
 
 def unpack(archive, folder, name):
-    """Return the archive's only top folder. The data filter refuses links, devices and paths that lead outside."""
+    """Return the archive's only top folder. Links are refused, and the data filter refuses devices and unsafe paths."""
     folder.mkdir()
     try:
         with tarfile.open(archive) as source:
@@ -74,6 +76,8 @@ def unpack(archive, folder, name):
                 path = Path(member.name)
                 if path.is_absolute() or ".." in path.parts or path.parts[:1] != (name,):
                     raise ValueError(f"{archive.name} contains an unexpected path.")
+                if member.issym() or member.islnk():
+                    raise ValueError(f"{archive.name} contains a link.")
             source.extractall(folder, members, filter="data")
     except tarfile.TarError as error:
         raise ValueError(f"{archive.name} cannot be unpacked safely.") from error
@@ -105,7 +109,7 @@ def compile_library(sources, bridge, work, output):
          *CURL_OPTIONS], sources["curl"])
     run(["/usr/bin/make", jobs, "-C", "lib", "install"], sources["curl"])
     run(["/usr/bin/make", "-C", "include", "install"], sources["curl"])
-    run(["/usr/bin/cc", "-std=c11", *flags.split(), "-Wall", "-Wextra", "-Werror", "-arch", "arm64", "-dynamiclib",
+    run(["/usr/bin/cc", "-std=c11", *flags.split(), f"-ffile-prefix-map={bridge.parent}=bridge", "-Wall", "-Wextra", "-Werror", "-arch", "arm64", "-dynamiclib",
          "-install_name", "libconfluxor-oauth.dylib", "-Wl,-dead_strip",
          *(f"-Wl,-exported_symbol,_{name}" for name in sorted(EXPORTS)),
          f"-I{work / 'curl/include'}", f"-I{openssl / 'include'}", str(bridge),
@@ -127,7 +131,8 @@ def inspect_library(library, work):
     if exports != {f"_{name}" for name in EXPORTS}:
         raise ValueError("The HTTPS library does not offer exactly the expected functions.")
     content = library.read_bytes()
-    if any(path in content for path in (str(work).encode(), b"/opt/homebrew", b"/usr/local")):
+    # The parent also holds the source of the bridge.
+    if any(path in content for path in (str(work.parent).encode(), b"/Users/", b"/opt/homebrew", b"/usr/local")):
         raise ValueError("The HTTPS library contains a path of the build Mac.")
     # The library itself compares the versions of curl and OpenSSL with the ones in its source.
     if initialize(library) != 1:
@@ -140,6 +145,8 @@ def stage(source, inputs, pins, work, output):
     if inputs.is_symlink() or not inputs.is_dir() or {path.name for path in inputs.iterdir()} != set(files):
         raise ValueError("The folder with the HTTPS library's inputs must hold exactly: " + ", ".join(sorted(files)))
     work = work.resolve() / "https-library"
+    if re.search(r"\s", f"{work}{source}"):
+        raise ValueError("The HTTPS library cannot be built in a folder whose path has a space.")
     work.mkdir()
     for name, expected in files.items():
         if (inputs / name).is_symlink() or not (inputs / name).is_file():
@@ -186,10 +193,14 @@ def checked_folder(folder):
     if RECORD not in found:
         raise ValueError("The HTTPS library has no record.")
     record = json.loads((folder / RECORD).read_text(encoding="utf-8"))
+    if record["schemaVersion"] != 1:
+        raise ValueError("The HTTPS library's record has an unknown version.")
     pins = checked_pins(record["inputs"])
     texts = {f"third-party/{item['name']}/{item['version']}/LICENSE.txt" for item in pins["sources"]}
     if found != {LIBRARY, ROOT_NAME, RECORD} | texts:
         raise ValueError("The HTTPS library, its root certificate or its licences are not complete, or something else is there.")
+    if not all((folder / name).stat().st_size for name in texts):
+        raise ValueError("A licence text of the HTTPS library is empty.")
     if (record["files"] != {name: digest(folder / name) for name in (LIBRARY, ROOT_NAME)} or
             record["files"][ROOT_NAME] != pins["root"]["sha256"]):
         raise ValueError("The HTTPS library or its root certificate differs from its record.")

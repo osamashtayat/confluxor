@@ -8,11 +8,15 @@ import json
 import re
 import struct
 import subprocess
+import sys
 import tarfile
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "distribution"))
+import https_library as native_https
 
 
 LOCKS = {
@@ -273,17 +277,16 @@ def resolved_graphs(payload, cache):
 def https_library(repo, revision, payload):
     """The ChatGPT sender's native library, which no NuGet graph names. None when this package has none."""
     folder = payload / "runtime/osx-arm64/chatgpt/package/transport"
-    if not folder.exists():
+    # The installer also treats an empty folder as a package without the library.
+    if not folder.is_symlink() and (not folder.exists() or folder.is_dir() and not any(folder.iterdir())):
         return None
-    record = read_json(folder / "https-library.json")
+    require(folder.is_dir() and not folder.is_symlink(), "HTTPS library is not in a real folder")
+    record = native_https.checked_folder(folder)
     pins = json.loads(git_bytes(repo, revision, "deploy/crypto/https-library.json"), object_pairs_hook=unique_object)
     bridge = hashlib.sha256(git_bytes(repo, revision, "deploy/crypto/hybrid-curl.c")).hexdigest()
     require(record["inputs"] == pins and record["bridgeSourceSha256"] == bridge,
             "HTTPS library was built from other inputs than this revision names")
-    files = {name: digest(folder / name) for name in ("bridge.dylib", "root.der")}
-    require(record["files"] == files and files["root.der"] == pins["root"]["sha256"],
-            "HTTPS library or its root certificate differs from its record")
-    return {"path": folder.relative_to(payload).as_posix(), "files": files, "bridgeSourceSha256": bridge,
+    return {"path": folder.relative_to(payload).as_posix(), "files": record["files"], "bridgeSourceSha256": bridge,
             "root": pins["root"],
             "components": [{**{key: item[key] for key in ("name", "version", "url", "sha256", "license")},
                             "licenseTextSha256": digest(folder / "third-party" / item["name"] / item["version"] / "LICENSE.txt")}
