@@ -88,14 +88,16 @@ def compile_library(sources, bridge, work, output):
     # Only Apple's tools: a Homebrew compiler, library or setting must not reach the product.
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(work), "TMPDIR": str(work), "LC_ALL": "C",
            "SOURCE_DATE_EPOCH": "0", "ZERO_AR_DATE": "1"}
-    flags = f"-O2 -mmacosx-version-min={MACOS} -ffile-prefix-map={work}=."
+    target = f"-mmacosx-version-min={MACOS}"
+    flags = f"-O2 {target} -ffile-prefix-map={work}=."
     jobs = f"-j{os.cpu_count() or 1}"
 
     def run(command, folder):
         subprocess.run(command, cwd=folder, env=env, check=True, stdout=subprocess.DEVNULL)
 
     installed = work / "openssl"
-    run(["/usr/bin/perl", "./Configure", *OPENSSL_OPTIONS, *flags.split()], sources["openssl"])
+    # OpenSSL compiles with relative paths and stores its flags in the library, so no flag may name a folder of this Mac.
+    run(["/usr/bin/perl", "./Configure", *OPENSSL_OPTIONS, target], sources["openssl"])
     run(["/usr/bin/make", jobs, "build_libs"], sources["openssl"])
     run(["/usr/bin/make", "install_dev", f"DESTDIR={installed}"], sources["openssl"])
     openssl = installed / NO_FOLDER.lstrip("/")
