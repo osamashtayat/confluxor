@@ -48,6 +48,8 @@ If you received the archives instead, run `shasum -a 256 -c SHA256SUMS` in their
 
 Open the runtime package (`confluxor-runtime-VERSION-osx-arm64.pkg`) and follow the installer. It puts the program in `/Applications/Confluxor`. Installing does not start anything.
 
+The same package puts the ChatGPT setup program in `/Library/Confluxor/setup`. It puts the guard, certificate list refresh program, sender, subscription ingress and local identity signer in `/Library/Confluxor/package`. The HTTPS library is still missing, so `finish` refuses and ChatGPT cannot be activated from this package.
+
 The command line client is a separate package (`confluxor-cli-VERSION-osx-arm64.pkg`). It installs into `/usr/local/lib/confluxor/cli` and adds `/private/etc/paths.d/confluxor-cli`. Open a new Terminal window afterwards, then:
 
 ```bash
@@ -112,6 +114,8 @@ The runtime installer stops this installation’s services for the user at the c
 Then install the newer package and start again. Your data is kept. To go back, stop, install the previous package and start. If the newer release changed the database schema, follow the [recovery runbook](recovery.md) instead.
 
 ## Remove
+
+The runtime uninstaller currently leaves `/Library/Confluxor` and the packaged programs in place.
 
 Stop Confluxor in every other logged-in macOS account first. From the account running this installation, open `/Applications/Confluxor/uninstall-confluxor.command` and confirm removal. The uninstaller stops this installation’s services, removes the runtime and attempts to forget the `io.github.mmeshref.confluxor.runtime` receipt. It keeps local data. If it cannot verify that the services have stopped, check local status and resolve the problem before retrying.
 

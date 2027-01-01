@@ -82,7 +82,8 @@ def regular_files(directory):
 
 def bundle_mode(path):
     if path.name in {"confluxor", "Confluxor.Worker", "ConfluxorHost", "DatabaseOperations",
-                     "local-identity-signer", "local-portal", "Confluxor", "Confluxor.SubscriptionIngress"}:
+                     "local-identity-signer", "local-portal", "Confluxor", "Confluxor.SubscriptionIngress",
+                     "Confluxor.SenderSetup", "Confluxor.CredentialGuard", "confluxor-certificate-lists"}:
         return 0o755
     if path.suffix in {".sh", ".command"} and (os.name == "nt" or path.stat().st_mode & stat.S_IXUSR):
         return 0o755
@@ -430,6 +431,17 @@ def build(args):
                          str(source / "deploy/distribution/native" / swift_source), "-o", str(runtime / executable)],
                         source, env)
                 mac_app.build(source, runtime, scratch / "app", args.version, env)
+                chat = runtime / "chatgpt"
+                for project, assembly, folder in (
+                    ("Confluxor.SenderSetup", "Confluxor.SenderSetup", "setup"),
+                    ("Confluxor.CredentialGuard", "Confluxor.CredentialGuard", "package/guard"),
+                    ("Confluxor.CertificateLists.Refresh", "confluxor-certificate-lists", "package/certificate-lists"),
+                    ("Confluxor.Worker", "Confluxor.Worker", "package/sender"),
+                ):
+                    publish(source, scratch, Path("src") / project / f"{project}.csproj", assembly, rid,
+                            chat / folder, args.version, revision, env, sdk_root,
+                            with_mac_subscription_ingress=assembly == "Confluxor.Worker")
+                shutil.copy2(runtime / "local-identity-signer", chat / "package/sender/local-identity-signer")
 
             if portal:
                 shutil.copytree(portal, runtime / "console")

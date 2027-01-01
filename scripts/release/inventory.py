@@ -221,8 +221,27 @@ def nuget_evidence(cache, identity, library):
 
 
 def resolved_graphs(payload, cache):
+    expected = {
+        path
+        for rid in ("linux-arm64", "osx-arm64")
+        for path in (
+            f"cli/{rid}/confluxor.deps.json",
+            f"runtime/{rid}/Confluxor.Worker.deps.json",
+            f"runtime/{rid}/host/ConfluxorHost.deps.json",
+            f"runtime/{rid}/database/DatabaseOperations.deps.json",
+        )
+    }
+    expected.update({
+        "runtime/osx-arm64/chatgpt/setup/Confluxor.SenderSetup.deps.json",
+        "runtime/osx-arm64/chatgpt/package/guard/Confluxor.CredentialGuard.deps.json",
+        "runtime/osx-arm64/chatgpt/package/certificate-lists/confluxor-certificate-lists.deps.json",
+        "runtime/osx-arm64/chatgpt/package/sender/Confluxor.Worker.deps.json",
+    })
+    paths = sorted(payload.rglob("*.deps.json"))
+    require({path.relative_to(payload).as_posix() for path in paths} == expected,
+            "Missing or unexpected dependency graph in the reference payloads")
     results = []
-    for path in sorted(payload.glob("*/*/**/*.deps.json")):
+    for path in paths:
         doc = read_json(path)
         target = doc["runtimeTarget"]["name"]
         target_nodes = doc["targets"][target]
@@ -248,7 +267,6 @@ def resolved_graphs(payload, cache):
                         "producer": {"path": producer_path.relative_to(payload).as_posix(),
                                      "sha256": digest(producer_path)},
                         "target": target, "components": components, "sdkAppHost": host})
-    require(len(results) == 8, "Expected the CLI, Worker, host and database dependency graph on both reference RIDs")
     return results
 
 

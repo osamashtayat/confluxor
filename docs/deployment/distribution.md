@@ -40,6 +40,17 @@ bundled `onboarding.html`. The macOS runtime package places it in
 shortcut. The Linux package uses `/usr/lib/confluxor/runtime`. The runtime
 ships the management Worker, configuration probe, and portable database
 operator. The Worker portal is an optional build input.
+
+The Apple Silicon runtime package moves the staged `chatgpt` folder to
+`/Library/Confluxor`, where only root can replace the programs. The `setup`
+folder holds the setup program. The `package` folder holds the guard, the
+certificate list refresh program and the sender with its subscription ingress
+and local identity signer. Each of the four programs ships its own .NET runtime,
+adding about 300–400 MB before compression. The sender always includes the
+ingress. The `--with-mac-subscription-ingress` flag still controls the regular
+Worker. The HTTPS library is pending, so `finish` refuses. The runtime
+uninstaller currently leaves `/Library/Confluxor` in place.
+
 On Apple Silicon, open the bundled local setup helper to prepare a new private
 PostgreSQL 17 cluster, generate loopback TLS material, apply the existing portable
 schema and use the current user's graphical launchd domain. Obtain a supported

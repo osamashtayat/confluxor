@@ -102,6 +102,8 @@ def staged_payload(root, product, rid):
         if path.is_symlink() or not path.is_dir():
             raise ValueError(f"expected a real payload directory: {path}")
     source = root / product / rid
+    if (source / "chatgpt").exists() and (product, rid) != ("runtime", "osx-arm64"):
+        raise ValueError("ChatGPT programs require the Apple Silicon runtime")
     required = {
         "cli": ["confluxor"],
         "runtime": ["Confluxor.Worker", "host/ConfluxorHost"],
@@ -241,11 +243,42 @@ exit 0
 """
 
 
+def validate_chatgpt(chat, product, arch):
+    if (product, arch) != ("runtime", "arm64"):
+        raise ValueError("ChatGPT programs require the Apple Silicon runtime")
+    for folder, allowed in (
+        (chat, {"setup", "package"}),
+        (chat / "package", {"guard", "sender", "certificate-lists", "transport"}),
+    ):
+        if folder.is_symlink() or not folder.is_dir():
+            raise ValueError(f"expected a ChatGPT directory: {folder}")
+        for entry in folder.iterdir():
+            if entry.name not in allowed or entry.is_symlink() or not entry.is_dir():
+                raise ValueError(f"unexpected ChatGPT entry: {entry}")
+    for name in (
+        "setup/Confluxor.SenderSetup",
+        "package/guard/Confluxor.CredentialGuard",
+        "package/certificate-lists/confluxor-certificate-lists",
+        "package/sender/Confluxor.Worker",
+        "package/sender/Confluxor.SubscriptionIngress",
+        "package/sender/local-identity-signer",
+    ):
+        path = chat / name
+        if path.is_symlink() or not path.is_file() or not path.stat().st_mode & stat.S_IXUSR:
+            raise ValueError(f"missing executable ChatGPT program: {path}")
+
+
 def build_macos(source, product, version, arch, work, output):
     name, _ = PRODUCTS[product]
     root = work / "root"
     install_path = "Applications/Confluxor" if product == "runtime" else "usr/local/lib/confluxor/cli"
+    has_chatgpt = os.path.lexists(source / "chatgpt")
+    if has_chatgpt:
+        validate_chatgpt(source / "chatgpt", product, arch)
     stage_unix_payload(source, root, install_path)
+    if has_chatgpt:
+        (root / "Library").mkdir()
+        (root / install_path / "chatgpt").rename(root / "Library/Confluxor")
     if product == "cli":
         paths = root / "private/etc/paths.d"
         paths.mkdir(parents=True)

@@ -1,5 +1,7 @@
 # Changelog
 
+- The Apple Silicon runtime package now puts the ChatGPT setup and service programs in `/Library/Confluxor` (Issue #55).
+
 - The Mac Host supports closed pre-submit and switching to Build with the installed ChatGPT sender (Issue #55).
 
 - The Mac Host also tells the Worker where the installed ChatGPT sender's settings are, so that it can find the guard, and the documents now say that only the guard gets the renewed proofs of a running call (Issue #55).

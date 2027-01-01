@@ -1,6 +1,6 @@
 # Setup of the personal ChatGPT guard and sender
 
-Status: parts 1 and 2 of 4 are built ([issue #55](https://github.com/Confluxor/confluxor/issues/55)). No package contains the setup yet. The [certificate lists](#the-certificate-lists) were added after part 2. After part 2 the [guard](personal-credential-guard.md) and the [sender](personal-sender.md) run, but the Worker and the database are not connected, so no ChatGPT call is possible.
+The Apple Silicon runtime package includes the setup, the [guard](personal-credential-guard.md), the [sender](personal-sender.md), its helpers and the [certificate list](#the-certificate-lists) refresh program ([issue #55](https://github.com/Confluxor/confluxor/issues/55)). The HTTPS library is still missing, so `finish` refuses and this package cannot activate ChatGPT.
 
 - **Part 1** passed all 16 checks as an administrator in a virtual Mac with macOS 27.3.1 on 30 and 31 December 2026: real accounts and services, 80 setups and removals killed at different moments, two real restarts, and a withdrawal by the emergency stop. It has never run on a real Mac.
 - **Part 2** passed as an administrator in the same virtual Mac on 31 December 2026, with stand-ins for OpenAI, the browser and Touch ID: the sign-in, the confirmation, `finish`, the running sender, its start after a kill and after a hard power-off, the sign-out, the emergency stop, a hostile program with the sender's account that puts links in the place of its files, and `finish` killed at 25 different moments. Removals stop there while nobody answers [macOS's question](../troubleshooting.md#the-chatgpt-removal-does-not-continue), and work when they are repeated. It has never run on a real Mac.
@@ -14,7 +14,7 @@ Status: parts 1 and 2 of 4 are built ([issue #55](https://github.com/Confluxor/c
 | 1. Setup core | Two hidden accounts, the folders, the settings, the guard's service, and a complete removal |
 | 2. First sign-in | The owner's commands, the check of the guard's proof, the route file, the sender's files and its service |
 | 3. Host | The database row and the Worker's settings |
-| 4. Package | The programs in the Mac package, and short commands |
+| 4. Package | The programs are in the Apple Silicon package. The HTTPS library and short commands are pending. Without the library, `finish` refuses. |
 
 The code is in `src/Confluxor.SenderSetup`. It is a small program of its own, because it runs as root. It loads neither the Worker nor the guard. It compiles small existing files that depend on nothing else: the private file checks, the names of the two services, the format of the proof, the guard's measuring of files, and the kernel's answer about who is behind a socket.
 
@@ -153,7 +153,10 @@ The record is written before anything else is made, and removed last.
 
 ## Checks
 
+On macOS, the packaging changes based on `428109f5` passed nine portable checks and two checks that expanded packages made with stand-in programs. The checks detected all six deliberate faults. The real runtime package was neither built nor installed.
+
 ```bash
+python3 -I -B tests/independent/distribution/macos_chatgpt_package_check.py -v
 python3 -I -B tests/independent/sender-setup/test_sender_setup.py
 python3 -I -B tests/independent/sender-setup/test_owner_commands.py
 python3 -I -B tests/independent/sender-setup/test_sender_settings.py
