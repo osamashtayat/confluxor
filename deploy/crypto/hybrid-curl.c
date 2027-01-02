@@ -34,7 +34,7 @@ struct transfer {
 EXPORT int ox_curl_initialize(void)
 {
     const curl_version_info_data *version = curl_version_info(CURLVERSION_NOW);
-    if (!version || version->version_num != 0x081700 || !version->ssl_version ||
+    if (!version || version->version_num != 0x081800 || !version->ssl_version ||
         strcmp(version->ssl_version, "OpenSSL/4.1.1"))
         return 0;
     /* Compare the loaded OpenSSL library as well as curl's reported backend. */
